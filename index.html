@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sample Size Formula Selector — Interactive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --primary:#006a78;
+      --secondary:#1eaeba;
+      --bg:#f5f9fa;
+      --ink:#23333a;
+      --muted:#5b6b70;
+      --card:#ffffff;
+      --ring: rgba(0,0,0,0.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+      background:var(--bg);
+      color:var(--ink);
+      line-height:1.6;
+    }
+    header{
+      background:linear-gradient(135deg,var(--primary),#005762);
+      color:white;
+      padding:28px 16px;
+      text-align:center;
+      box-shadow: 0 6px 24px rgba(0,0,0,.12);
+    }
+    header h1{margin:0 0 6px 0; font-weight:700; letter-spacing:.2px;}
+    header p{margin:0; opacity:.95;}
+    .wrap{
+      max-width:1080px;
+      margin:32px auto;
+      padding:0 16px;
+    }
+    .card{
+      background:var(--card);
+      border-radius:16px;
+      box-shadow:0 8px 20px var(--ring);
+      padding:24px;
+      margin-bottom:20px;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:16px;
+    }
+    @media (max-width:900px){ .grid{grid-template-columns:1fr;} }
+    label{
+      font-weight:600;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      margin-bottom:8px;
+    }
+    select,input[type="text"],input[type="number"]{
+      width:100%;
+      padding:10px 12px;
+      border:1px solid #cfd9dc;
+      border-radius:10px;
+      font-size:14px;
+      outline:none;
+      transition: box-shadow .15s ease, border-color .15s ease;
+      background:#fbfeff;
+    }
+    select:focus, input:focus{ box-shadow:0 0 0 3px rgba(30,174,186,.2); border-color:var(--secondary); }
+    .btn{
+      background:var(--primary);
+      color:white;
+      border:none;
+      padding:12px 18px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      transition: filter .15s ease, transform .02s ease;
+    }
+    .btn.secondary{ background:var(--secondary); }
+    .btn:active{ transform:translateY(1px); }
+    .muted{color:var(--muted); font-size:.95rem;}
+    #formula-box{
+      border:2px solid var(--secondary);
+      background:#eefbfd;
+      border-radius:12px;
+      padding:16px;
+      overflow:auto;
+    }
+    #result-box{
+      font-weight:700;
+      font-size:1.05rem;
+      padding:12px 14px;
+      border-radius:10px;
+      background:#f3faf9;
+      border:1px dashed #cfe8ea;
+    }
+    /* Info icon + modal */
+    .info{
+      width:20px; height:20px; display:inline-grid; place-items:center;
+      font-size:12px; font-weight:700; color:white; background:var(--secondary);
+      border-radius:50%; cursor:pointer;
+    }
+    .modal-backdrop{
+      position:fixed; inset:0; background:rgba(0,0,0,.35);
+      display:none; align-items:center; justify-content:center; z-index:1000;
+      padding:20px;
+    }
+    .modal{
+      max-width:640px; width:100%; background:white; border-radius:14px; padding:20px;
+      box-shadow:0 20px 60px rgba(0,0,0,.25);
+      border-top:4px solid var(--primary);
+    }
+    .modal h3{ margin:0 0 8px 0; }
+    .modal p{ margin:0; color:#33464d; }
+    .modal .close{
+      position:absolute; right:18px; top:12px; background:transparent; border:none; font-size:24px; color:#24424a; cursor:pointer;
+    }
+    /* Chart area */
+    #chart-area{
+      padding:16px; border:1px solid #e3eef0; border-radius:12px; background:white;
+    }
+    .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+    .row > div{ flex:1 1 200px; }
+    .error{ color:#b00020; font-weight:600; }
+    footer{ text-align:center; color:#6c7f85; padding:24px 0 48px; }
+    .legend{ font-size:.92rem; color:#496269; }
+    .tag{ display:inline-block; background:#eaf7f9; color:#075a62; border:1px solid #cfe9ec; border-radius:999px; padding:2px 10px; margin-right:6px; font-size:.8rem; }
+  </style>
+  <!-- MathJax for LaTeX -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js" async></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Sample Size Formula Selector</h1>
+    <p>Choose your design, see the formula, enter parameters, and compute sample size. Explore sensitivity with an interactive chart.</p>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="unit">Unit of randomization <span class="tag">Individual</span><span class="tag">Cluster</span></label>
+          <select id="unit">
+            <option value="">Select…</option>
+            <option value="individual">Individual</option>
+            <option value="cluster">Cluster</option>
+          </select>
+        </div>
+        <div>
+          <label for="outcome">Outcome type</label>
+          <select id="outcome">
+            <option value="">Select…</option>
+            <option value="continuous">Continuous</option>
+            <option value="binary">Binary</option>
+            <option value="time">Time-to-event</option>
+            <option value="ordinal">Ordinal</option>
+          </select>
+        </div>
+      </div>
+      <div id="clusterOptions" class="grid" style="margin-top:12px; display:none;">
+        <div>
+          <label for="variableCluster">Cluster size assumption</label>
+          <select id="variableCluster">
+            <option value="equal">Assume equal cluster sizes</option>
+            <option value="variable">Correct for variable cluster sizes</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Formula</h3>
+      <p class="legend" style="margin-top:10px">Sample size formulas display the number of participants needed per group.</p>
+      <div id="formula-box" class="muted">Please select the unit of randomization and outcome type to show the appropriate formula.</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Enter parameters</h3>
+      <p class="muted">Click the info icons to learn what each parameter means. Then calculate required sample size per group.</p>
+      <div id="inputs-container"></div>
+      <div class="row" style="margin-top:8px">
+        <div><button id="calculate-btn" class="btn">Calculate sample size</button></div>
+        <div id="calc-error" class="error"></div>
+      </div>
+      <div style="margin-top:14px" id="result-box" class="muted"></div>
+      <div id="considerations-box" style="margin-top:14px"></div>
+      <div id="reference-box" class="muted" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Sensitivity explorer</h3>
+      <p class="muted" style="margin-bottom:12px">
+        Visualize how results change as you vary a parameter. By default, the x‑axis ranges ±10 percent around the current value. You can adjust the range and the metric on the y‑axis.
+      </p>
+      <div class="grid" style="margin-bottom:12px">
+        <div>
+          <label for="chartX">X‑axis parameter</label>
+          <select id="chartX"></select>
+        </div>
+        <div>
+          <label for="chartY">Y‑axis metric</label>
+          <select id="chartY">
+            <option value="n">Required sample size per group</option>
+            <option value="power">Achieved power</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid">
+        <div>
+          <label for="xmin">X‑min</label>
+          <input id="xmin" type="number" step="any" />
+        </div>
+        <div>
+          <label for="xmax">X‑max</label>
+          <input id="xmax" type="number" step="any" />
+        </div>
+      </div>
+      <div class="grid" id="powerNRow" style="margin-top:8px; display:none;">
+        <div>
+          <label for="fixedN">Fixed N per group when plotting power</label>
+          <input id="fixedN" type="number" step="1" value="100"/>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div><button class="btn secondary" id="update-chart">Update chart</button></div>
+        <div class="muted">Tip: Choose "Achieved power" on the y‑axis to see power vs. a parameter for your fixed per‑group sample size.</div>
+      </div>
+      <div id="chart-area" style="margin-top:14px">
+        <canvas id="ssChart" height="110"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Notes and reference</h3>
+      <ul class="muted">
+        <li>Inputs like variance, event rates, ICC, and cluster size should be informed by prior studies, pilot data, or administrative data sources.</li>
+        <li>For cluster trials, more clusters usually improve power more than larger clusters.</li>
+        <li>Always discuss assumptions and design choices with a qualified statistician early in design.</li>
+      </ul>
+      <div id="reference-final" class="muted">
+        Reference: Rutterford, Copas, Eldridge. Sample size determination for cluster randomized trials. Int J Epidemiol
+. 2015 Jun;44(3):1051-67. doi: 10.1093/ije/dyv113.2015. (Formulas and design effect guidance adapted here.)
+      </div>
+    </div>
+  </div>
+
+  <footer>&copy; 2025 Sample Size Selector</footer>
+
+  <!-- Info Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <button class="close" id="modalClose" title="Close">&times;</button>
+      <h3 id="modalTitle"></h3>
+      <p id="modalBody"></p>
+    </div>
+  </div>
+
+  <script>
+    // ==== Math formulas (LaTeX) ====
+    const formulasLatex = {
+      individual: {
+        continuous: String.raw`N = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \cdot 2\sigma^2}{\Delta^2}`,
+        binary: String.raw`N = \frac{\left( Z_{1-\alpha/2}\sqrt{2\bar{p}(1-\bar{p})} + Z_{1-\beta}\sqrt{p_1(1-p_1)+p_2(1-p_2)} \right)^2}{\left(p_1 - p_2\right)^2}`,
+        time: String.raw`E = \frac{2\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{\left(\ln(\mathrm{HR})\right)^2},\quad N = \frac{E}{\text{event proportion}}`,
+        ordinal: String.raw`N = \frac{6\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \left(1 - \sum p_i^3 \right)}{\left(\ln(\mathrm{OR})\right)^2}`
+      },
+      cluster: {
+        continuous: {
+          equal:   String.raw`N = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \cdot 2\sigma^2}{\Delta^2} \cdot \left[1 + (m - 1)\rho\right]`,
+          variable:String.raw`N = \frac{\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \cdot 2\sigma^2}{\Delta^2} \cdot \left[1 + \big((\mathrm{CV}^2+1)m - 1\big)\rho\right]`
+        },
+        binary: {
+          equal:   String.raw`N = \frac{\left( Z_{1-\alpha/2}\sqrt{2\bar{p}(1-\bar{p})} + Z_{1-\beta}\sqrt{p_1(1-p_1)+p_2(1-p_2)} \right)^2}{\left(p_1 - p_2\right)^2} \cdot \left[1 + (m - 1)\rho\right]`,
+          variable:String.raw`N = \frac{\left( Z_{1-\alpha/2}\sqrt{2\bar{p}(1-\bar{p})} + Z_{1-\beta}\sqrt{p_1(1-p_1)+p_2(1-p_2)} \right)^2}{\left(p_1 - p_2\right)^2} \cdot \left[1 + \big((\mathrm{CV}^2+1)m - 1\big)\rho\right]`
+        },
+        time: {
+          equal:   String.raw`E = \frac{2\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{\left(\ln(\mathrm{HR})\right)^2} \cdot \left[1 + (m - 1)\rho\right],\quad N = \frac{E}{\text{event proportion}}`,
+          variable:String.raw`E = \frac{2\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2}{\left(\ln(\mathrm{HR})\right)^2} \cdot \left[1 + \big((\mathrm{CV}^2+1)m - 1\big)\rho\right],\quad N = \frac{E}{\text{event proportion}}`
+        },
+        ordinal: {
+          equal:   String.raw`N = \frac{6\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \left(1 - \sum p_i^3 \right)}{\left(\ln(\mathrm{OR})\right)^2} \cdot \left[1 + (m - 1)\rho\right]`,
+          variable:String.raw`N = \frac{6\left(Z_{1-\alpha/2} + Z_{1-\beta}\right)^2 \left(1 - \sum p_i^3 \right)}{\left(\ln(\mathrm{OR})\right)^2} \cdot \left[1 + \big((\mathrm{CV}^2+1)m - 1\big)\rho\right]`
+        }
+      }
+    };
+
+    // ==== Parameter configurations and info text ====
+    const paramConfigs = {
+      individual_continuous: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'sigma', label:'Standard deviation (sigma)', default:1 },
+        { id:'delta', label:'Effect size (Delta)', default:0.5 },
+      ],
+      individual_binary: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'p1',    label:'Event rate in group 1 (p1)', default:0.50 },
+        { id:'p2',    label:'Event rate in group 2 (p2)', default:0.60 },
+      ],
+      individual_time: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'hr',    label:'Hazard ratio (HR)', default:0.70 },
+        { id:'eventRate', label:'Event proportion during follow‑up', default:0.30 },
+      ],
+      individual_ordinal: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'or',    label:'Proportional odds ratio (OR)', default:1.50 },
+        { id:'probabilities', label:'Category probabilities (comma‑separated)', default:'0.3,0.4,0.3' },
+      ],
+      cluster_continuous_equal: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'sigma', label:'Standard deviation (sigma)', default:1 },
+        { id:'delta', label:'Effect size (Delta)', default:0.5 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+      ],
+      cluster_continuous_variable: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'sigma', label:'Standard deviation (sigma)', default:1 },
+        { id:'delta', label:'Effect size (Delta)', default:0.5 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+        { id:'cv',    label:'Coefficient of variation of cluster size (CV)', default:0.30 },
+      ],
+      cluster_binary_equal: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'p1',    label:'Event rate in group 1 (p1)', default:0.50 },
+        { id:'p2',    label:'Event rate in group 2 (p2)', default:0.60 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+      ],
+      cluster_binary_variable: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'p1',    label:'Event rate in group 1 (p1)', default:0.50 },
+        { id:'p2',    label:'Event rate in group 2 (p2)', default:0.60 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+        { id:'cv',    label:'Coefficient of variation of cluster size (CV)', default:0.30 },
+      ],
+      cluster_time_equal: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'hr',    label:'Hazard ratio (HR)', default:0.70 },
+        { id:'eventRate', label:'Event proportion during follow‑up', default:0.30 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+      ],
+      cluster_time_variable: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'hr',    label:'Hazard ratio (HR)', default:0.70 },
+        { id:'eventRate', label:'Event proportion during follow‑up', default:0.30 },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+        { id:'cv',    label:'Coefficient of variation of cluster size (CV)', default:0.30 },
+      ],
+      cluster_ordinal_equal: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'or',    label:'Proportional odds ratio (OR)', default:1.50 },
+        { id:'probabilities', label:'Category probabilities (comma‑separated)', default:'0.3,0.4,0.3' },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+      ],
+      cluster_ordinal_variable: [
+        { id:'alpha', label:'Significance level alpha', default:0.05 },
+        { id:'power', label:'Power 1 − beta', default:0.80 },
+        { id:'or',    label:'Proportional odds ratio (OR)', default:1.50 },
+        { id:'probabilities', label:'Category probabilities (comma‑separated)', default:'0.3,0.4,0.3' },
+        { id:'m',     label:'Average cluster size (m)', default:50 },
+        { id:'icc',   label:'Intra‑cluster correlation (ICC)', default:0.05 },
+        { id:'cv',    label:'Coefficient of variation of cluster size (CV)', default:0.30 },
+      ],
+    };
+
+    const infoMap = {
+      alpha: 'Significance level alpha is the probability of a false positive (Type I error). A common choice is 0.05.',
+      power: 'Power is the probability of detecting the specified effect if it truly exists. Power equals 1 minus beta. Typical values are 0.80 or 0.90.',
+      sigma: 'Standard deviation of the continuous outcome. Use an estimate from prior studies or pilot data.',
+      delta: 'The smallest clinically important difference between group means you wish to detect.',
+      p1: 'Baseline or control group event rate. For example, the proportion with the outcome in usual care.',
+      p2: 'Event rate in the intervention group under the effect you consider meaningful.',
+      hr: 'Hazard ratio comparing intervention to control. Values below 1 favor the intervention.',
+      eventRate: 'Expected proportion of participants who will have the event during follow‑up. Used to convert the required number of events to participants.',
+      or: 'Proportional odds ratio for an ordinal outcome under a proportional‑odds model (common odds ratio across cut points).',
+      probabilities: 'Comma‑separated category probabilities that sum to 1 (e.g., 0.3, 0.4, 0.3). These describe the overall or control group distribution.',
+      m: 'Average number of participants per cluster (e.g., per clinic or site).',
+      icc: 'Intra‑cluster correlation (rho). Correlation of outcomes within the same cluster. Even small ICCs can materially increase required sample size.',
+      cv: 'Coefficient of variation of cluster size equals the standard deviation of cluster sizes divided by their mean. Captures cluster size imbalance.',
+    };
+
+    const considerations = {
+      individual: {
+        continuous: 'Assumes normally distributed outcomes and independent observations. Choose a clinically meaningful Delta and estimate sigma from prior data.',
+        binary: 'Ensure event rates are realistic; variability is highest near 50 percent. Very rare or very common events reduce variance and may lower required N.',
+        time: 'Power is driven by number of events. Loss to follow‑up and low event rates decrease power.',
+        ordinal: 'Assumes a proportional‑odds model. Check that category probabilities are sensible; very sparse categories can inflate variance.',
+      },
+      cluster: {
+        continuous: {
+          equal: 'Accounts for clustering via ICC assuming equal cluster sizes. More clusters generally improve power more than larger clusters.',
+          variable: 'Adjusts the design effect for unequal cluster sizes using CV. High CV can substantially increase required N.',
+        },
+        binary: {
+          equal: 'Inflates sample size using the design effect. Ensure event rates reflect plausible cluster‑level variation.',
+          variable: 'Adds a CV‑adjusted design effect. Substantial cluster size imbalance reduces efficiency.',
+        },
+        time: {
+          equal: 'Inflates the required number of events by the design effect. Power improves more with additional clusters than with larger m.',
+          variable: 'Uses a CV‑adjusted design effect. Unequal cluster sizes increase the number of events and participants needed.',
+        },
+        ordinal: {
+          equal: 'Combines the ordinal formula with a cluster design effect. Verify the proportional‑odds assumption.',
+          variable: 'Adds CV‑adjusted design effect. High CV diminishes effective sample size.',
+        }
+      }
+    };
+
+    const referenceText = 'Formulas and guidance adapted from Rutterford, Copas, and Eldridge (2015).';
+
+    // ==== Utilities ====
+    function inverseNormal(u){
+      // Acklam approximation
+      const a=[-39.6968302866538,220.946098424521,-275.928510446969,138.357751867269,-30.6647980661472,2.50662827745924];
+      const b=[-54.4760987982241,161.585836858041,-155.698979859887,66.8013118877197,-13.2806815528857];
+      const c=[-0.00778489400243029,-0.322396458041136,-2.40075827716184,-2.54973253934373,4.37466414146497,2.93816398269878];
+      const d=[0.00778469570904146,0.32246712907004,2.445134137142996,3.75440866190742];
+      const p_low=0.02425, p_high=1-p_low;
+      let q,r,x;
+      if(u<=0||u>=1) return NaN;
+      if(u<p_low){
+        q=Math.sqrt(-2*Math.log(u));
+        x=(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+      }else if(u<=p_high){
+        q=u-0.5; r=q*q;
+        x=(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+      }else{
+        q=Math.sqrt(-2*Math.log(1-u));
+        x=-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+      }
+      return x;
+    }
+    const Z = (alpha, tail='two') => Math.abs(inverseNormal(1 - (tail==='two'?alpha/2:alpha)));
+
+    function parseNumber(id){
+      const el=document.getElementById(id);
+      if(!el) return NaN;
+      const v=parseFloat(el.value);
+      return isNaN(v)?NaN:v;
+    }
+
+    // Modal helpers
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    document.getElementById('modalClose').onclick = ()=> modalBackdrop.style.display='none';
+    modalBackdrop.addEventListener('click', e=>{ if(e.target===modalBackdrop) modalBackdrop.style.display='none'; });
+    function showInfo(title, body){
+      modalTitle.textContent = title;
+      modalBody.textContent = body;
+      modalBackdrop.style.display = 'flex';
+    }
+
+    // ==== Input rendering ====
+    const unitSel = document.getElementById('unit');
+    const outcomeSel = document.getElementById('outcome');
+    const varSel = document.getElementById('variableCluster');
+    const inputsDiv = document.getElementById('inputs-container');
+    const formulaBox = document.getElementById('formula-box');
+    const considerationsBox = document.getElementById('considerations-box');
+    const referenceBox = document.getElementById('reference-box');
+    const resultBox = document.getElementById('result-box');
+    const calcErr = document.getElementById('calc-error');
+
+    function scenarioKey(){
+      const unit=unitSel.value, outcome=outcomeSel.value;
+      if(!unit || !outcome) return null;
+      if(unit==='individual') return `${unit}_${outcome}`;
+      const varChoice = varSel.value || 'equal';
+      return `${unit}_${outcome}_${varChoice}`;
+    }
+
+    function renderInputs(){
+      inputsDiv.innerHTML='';
+      const key = scenarioKey();
+      if(!key){ return; }
+      const params = paramConfigs[key];
+      if(!params){ return; }
+      params.forEach(p=>{
+        const wrap = document.createElement('div');
+        wrap.style.marginBottom='12px';
+        const lab = document.createElement('label');
+        lab.htmlFor = p.id;
+        lab.innerHTML = `${p.label} <span class="info" title="Info" data-info="${p.id}">i</span>`;
+        const inp = document.createElement('input');
+        inp.type = (p.id==='alpha'||p.id==='power'||p.id==='p1'||p.id==='p2'||p.id==='eventRate'||p.id==='icc'||p.id==='cv'||p.id==='hr'||p.id==='sigma'||p.id==='delta'||p.id==='or') ? 'number' : 'text';
+        inp.step = 'any';
+        inp.id = p.id;
+        inp.value = p.default;
+        wrap.appendChild(lab);
+        wrap.appendChild(inp);
+        inputsDiv.appendChild(wrap);
+      });
+      // wire info buttons
+      inputsDiv.querySelectorAll('.info').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          const id = el.getAttribute('data-info');
+          showInfo(params.find(pp=>pp.id===id)?.label || 'Parameter', infoMap[id] || 'No description available.');
+        });
+      });
+    }
+
+    function updateUI(){
+      const unit=unitSel.value, outcome=outcomeSel.value;
+      document.getElementById('clusterOptions').style.display = unit==='cluster' ? 'block' : 'none';
+
+      if(!unit || !outcome){
+        formulaBox.textContent = 'Please select the unit and outcome to show the appropriate formula.';
+        inputsDiv.innerHTML='';
+        resultBox.textContent='';
+        considerationsBox.textContent='';
+        referenceBox.textContent='';
+        updateChartControls();
+        return;
+      }
+      // Set formula
+      let latex=''; let cons='';
+      if(unit==='individual'){
+        latex = formulasLatex.individual[outcome];
+        cons = considerations.individual[outcome] || '';
+      }else{
+        const v = varSel.value || 'equal';
+        latex = formulasLatex.cluster[outcome][v];
+        cons = considerations.cluster[outcome][v] || '';
+      }
+      formulaBox.innerHTML = `\\[${latex}\\]`;
+      if(window.MathJax){
+        if(typeof MathJax.typesetClear === 'function'){
+          MathJax.typesetClear([formulaBox]);
+        }
+        if(typeof MathJax.typesetPromise === 'function'){
+          MathJax.typesetPromise([formulaBox]);
+        }else if(typeof MathJax.typeset === 'function'){
+          MathJax.typeset([formulaBox]);
+        }
+      }
+      // Render inputs & ancillary
+      renderInputs();
+      considerationsBox.textContent = cons;
+      referenceBox.textContent = referenceText;
+      // Update chart control options
+      updateChartControls();
+    }
+
+    unitSel.addEventListener('change', updateUI);
+    outcomeSel.addEventListener('change', updateUI);
+    varSel.addEventListener('change', updateUI);
+
+    // ==== Core computation helpers ====
+    function getParamValue(id){
+      const el=document.getElementById(id);
+      if(!el) return NaN;
+      if(id==='probabilities'){
+        const probs = el.value.split(',').map(s=>parseFloat(s.trim())).filter(v=>!isNaN(v));
+        return probs;
+      }
+      return parseFloat(el.value);
+    }
+    function sum(arr){ return arr.reduce((a,b)=>a+b,0); }
+    function sumCubes(arr){ return arr.reduce((a,b)=>a + b*b*b, 0); }
+
+    // Compute per-group sample size (rounded up) OR return NaN on error
+    function computeN_for_params(key, params){
+      const alpha = params.alpha, power=params.power;
+      const zA = Math.abs(inverseNormal(1 - alpha/2));
+      const zB = Math.abs(inverseNormal(power));
+      function roundUp(x){ return Math.ceil(x); }
+
+      function indiv_cont(){
+        const {sigma, delta} = params;
+        const n = ((zA+zB)**2 * 2 * sigma**2) / (delta**2);
+        return roundUp(n);
+      }
+      function indiv_bin(){
+        const {p1,p2} = params;
+        const p = (p1+p2)/2;
+        const num = zA*Math.sqrt(2*p*(1-p)) + zB*Math.sqrt(p1*(1-p1)+p2*(1-p2));
+        const n = (num**2) / ((p1-p2)**2);
+        return roundUp(n);
+      }
+      function indiv_time(){
+        const {hr,eventRate} = params;
+        const events = (2*(zA+zB)**2)/(Math.log(hr)**2);
+        const n = events / eventRate;
+        return roundUp(n);
+      }
+      function indiv_ord(){
+        const {or, probabilities} = params;
+        // Validation: probabilities sum to 1
+        const s = sum(probabilities);
+        if(Math.abs(s-1)>1e-6) return NaN;
+        const sc = sumCubes(probabilities);
+        const n = (6*(zA+zB)**2*(1-sc)) / (Math.log(or)**2);
+        return roundUp(n);
+      }
+      function de_equal(m,icc){ return 1 + (m-1)*icc; }
+      function de_variable(m,icc,cv){ return 1 + (((cv**2+1)*m) - 1)*icc; }
+
+      if(key==='individual_continuous') return indiv_cont();
+      if(key==='individual_binary') return indiv_bin();
+      if(key==='individual_time') return indiv_time();
+      if(key==='individual_ordinal') return indiv_ord();
+
+      // Cluster cases
+      if(key.startsWith('cluster_continuous')){
+        const base = indiv_cont();
+        const m=params.m, icc=params.icc, cv=params.cv;
+        const de = key.endsWith('variable') ? de_variable(m,icc,cv) : de_equal(m,icc);
+        return roundUp(base * de);
+      }
+      if(key.startsWith('cluster_binary')){
+        // compute base at individual then inflate
+        const tmp = ((zA+zB)**2); // not used directly here; use indiv_bin
+        const base = (function(){
+          const {p1,p2} = params;
+          const p = (p1+p2)/2;
+          const num = zA*Math.sqrt(2*p*(1-p)) + zB*Math.sqrt(p1*(1-p1)+p2*(1-p2));
+          return (num**2)/((p1-p2)**2);
+        })();
+        const m=params.m, icc=params.icc, cv=params.cv;
+        const de = key.endsWith('variable') ? de_variable(m,icc,cv) : de_equal(m,icc);
+        return roundUp(base * de);
+      }
+      if(key.startsWith('cluster_time')){
+        const {hr,eventRate} = params;
+        const m=params.m, icc=params.icc, cv=params.cv;
+        const events = (2*(zA+zB)**2)/(Math.log(hr)**2);
+        const de = key.endsWith('variable') ? de_variable(m,icc,cv) : de_equal(m,icc);
+        const totalEvents = events * de;
+        const n = totalEvents / eventRate;
+        return roundUp(n);
+      }
+      if(key.startsWith('cluster_ordinal')){
+        const {or, probabilities} = params;
+        // Validation: probabilities sum to 1
+        const s = sum(probabilities);
+        if(Math.abs(s-1)>1e-6) return NaN;
+        const sc = sumCubes(probabilities);
+        const base = (6*(zA+zB)**2*(1-sc)) / (Math.log(or)**2);
+        const m=params.m, icc=params.icc, cv=params.cv;
+        const de = key.endsWith('variable') ? de_variable(m,icc,cv) : de_equal(m,icc);
+        return roundUp(base * de);
+      }
+      return NaN;
+    }
+
+    // Compute achieved power for a fixed per-group N
+    function computePower_for_params(key, params, NperGroup){
+      // Rearranged from each sample size formula; use design-effect adjusted base where needed
+      const alpha = params.alpha;
+      const zA = Math.abs(inverseNormal(1 - alpha/2));
+      function Phi(x){ return 0.5*(1+erf(x/Math.SQRT2)); }
+      function erf(x){ // numerical approx
+        const sign = (x>=0)?1:-1;
+        x=Math.abs(x);
+        // Abramowitz-Stegun
+        const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+        const t=1/(1+p*x);
+        const y=1-((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+        return sign*y;
+      }
+
+      function de_equal(m,icc){ return 1 + (m-1)*icc; }
+      function de_variable(m,icc,cv){ return 1 + (((cv**2+1)*m) - 1)*icc; }
+      function baseN_cluster(key, params, N){
+        // convert per-group N in cluster trial to an "effective" N at individual level
+        const m=params.m, icc=params.icc, cv=params.cv;
+        const de = key.endsWith('variable') ? de_variable(m,icc,cv) : de_equal(m,icc);
+        return N / de;
+      }
+
+      if(key==='individual_continuous' || key.startsWith('cluster_continuous')){
+        const sigma=params.sigma, delta=params.delta;
+        const N_eff = key==='individual_continuous' ? NperGroup : baseN_cluster(key, params, NperGroup);
+        const zB = Math.sqrt( (N_eff * (delta**2)) / (2*sigma**2) ) - zA;
+        return Math.max(0, Math.min(1, Phi(zB)));
+      }
+
+      if(key==='individual_binary' || key.startsWith('cluster_binary')){
+        const p1=params.p1, p2=params.p2, p=(p1+p2)/2;
+        const varSum = p1*(1-p1)+p2*(1-p2);
+        const N_eff = key==='individual_binary' ? NperGroup : baseN_cluster(key, params, NperGroup);
+        // From n = (Zα*sqrt(2p(1-p)) + Zβ*sqrt(varSum))^2 / (Δp)^2
+        const left = Math.sqrt(N_eff) * Math.abs(p1 - p2);
+        const zB = (left - zA*Math.sqrt(2*p*(1-p))) / Math.sqrt(varSum);
+        return Math.max(0, Math.min(1, Phi(zB)));
+      }
+
+      if(key==='individual_time' || key.startsWith('cluster_time')){
+        const hr=params.hr, eventRate=params.eventRate;
+        const N_effEvents = (key==='individual_time' ? NperGroup : baseN_cluster(key, params, NperGroup)) * eventRate;
+        // From E = 2(Za + Zb)^2 / (ln HR)^2  => Zb = sqrt(E)*|lnHR|/sqrt(2) - Za
+        const zB = (Math.sqrt(N_effEvents) * Math.abs(Math.log(hr)) / Math.SQRT2) - zA;
+        return Math.max(0, Math.min(1, Phi(zB)));
+      }
+
+      if(key==='individual_ordinal' || key.startsWith('cluster_ordinal')){
+        const orv=params.or;
+        const probs=params.probabilities;
+        const s=sum(probs); if(Math.abs(s-1)>1e-6) return NaN;
+        const sc=sumCubes(probs);
+        const N_eff = key==='individual_ordinal' ? NperGroup : baseN_cluster(key, params, NperGroup);
+        // From N = 6(Za+Zb)^2 (1-Σp^3) / (ln OR)^2
+        const term = (N_eff * (Math.log(orv)**2)) / (6*(1-sc));
+        const zB = Math.sqrt(term) - zA;
+        return Math.max(0, Math.min(1, Phi(zB)));
+      }
+      return NaN;
+    }
+
+    function collectParams(){
+      const key = scenarioKey();
+      if(!key) return null;
+      const cfg = paramConfigs[key];
+      const params = {};
+      for(const p of cfg){
+        if(p.id==='probabilities'){
+          const probs = getParamValue('probabilities');
+          params.probabilities = probs;
+        }else{
+          params[p.id] = getParamValue(p.id);
+        }
+      }
+      return { key, params };
+    }
+
+    // Calculation button
+    document.getElementById('calculate-btn').addEventListener('click', ()=>{
+      calcErr.textContent='';
+      const pack = collectParams();
+      if(!pack){ return; }
+      const {key, params} = pack;
+      // Validate ordinal probabilities sum to 1 for any ordinal scenario
+      if(key.includes('ordinal')){
+        const probs = params.probabilities || [];
+        const s = sum(probs);
+        if(!Array.isArray(probs) || probs.length<2 || !isFinite(s) || Math.abs(s-1)>1e-6){
+          resultBox.textContent='';
+          calcErr.textContent='Category probabilities must sum to exactly 1.';
+          return;
+        }
+      }
+      const N = computeN_for_params(key, params);
+      if(!isFinite(N)){
+        resultBox.textContent='';
+        calcErr.textContent='Unable to compute. Please check your inputs.';
+        return;
+      }
+      resultBox.textContent = 'Required sample size per group: ' + N.toString();
+      // if plotting power, update default fixed N
+      const fixedN = document.getElementById('fixedN');
+      if(fixedN) fixedN.value = N;
+      // refresh chart defaults
+      setDefaultXRange();
+      drawChart();
+    });
+
+    // ==== Chart controls ====
+    const chartX = document.getElementById('chartX');
+    const chartY = document.getElementById('chartY');
+    const xmin = document.getElementById('xmin');
+    const xmax = document.getElementById('xmax');
+    const fixedNInput = document.getElementById('fixedN');
+    const powerNRow = document.getElementById('powerNRow');
+    document.getElementById('update-chart').addEventListener('click', drawChart);
+    chartY.addEventListener('change', ()=>{
+      powerNRow.style.display = (chartY.value==='power') ? 'grid' : 'none';
+    });
+
+    function updateChartControls(){
+      const pack = collectParams();
+      chartX.innerHTML='';
+      if(!pack){ return; }
+      const {key, params} = pack;
+      const cfg = paramConfigs[key];
+      // list numeric parameters for X axis (omit probabilities)
+      for(const p of cfg){
+        if(p.id==='probabilities') continue;
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.label;
+        chartX.appendChild(opt);
+      }
+      // default X is a relevant effect measure if present
+      if(cfg.some(p=>p.id==='delta')) chartX.value='delta';
+      else if(cfg.some(p=>p.id==='p2')) chartX.value='p2';
+      else if(cfg.some(p=>p.id==='hr')) chartX.value='hr';
+      else if(cfg.some(p=>p.id==='or')) chartX.value='or';
+      else chartX.selectedIndex=0;
+      setDefaultXRange();
+      powerNRow.style.display = (chartY.value==='power') ? 'grid' : 'none';
+    }
+
+    function setDefaultXRange(){
+      const pack = collectParams();
+      if(!pack){ xmin.value=''; xmax.value=''; return; }
+      const {key, params} = pack;
+      const xKey = chartX.value;
+      const base = params[xKey];
+      if(!isFinite(base)){ xmin.value=''; xmax.value=''; return; }
+      // default ±10%
+      const lo = base * 0.9;
+      const hi = base * 1.1;
+      xmin.value = Number.isFinite(lo)? lo : '';
+      xmax.value = Number.isFinite(hi)? hi : '';
+    }
+
+    let chart;
+    function drawChart(){
+      const ctx = document.getElementById('ssChart');
+      const pack = collectParams();
+      if(!pack){ return; }
+      const {key, params} = pack;
+      const xKey = chartX.value;
+      const yMetric = chartY.value; // 'n' or 'power'
+      const xMin = parseFloat(xmin.value);
+      const xMax = parseFloat(xmax.value);
+      if(!isFinite(xMin) || !isFinite(xMax) || xMax<=xMin) return;
+
+      const steps = 30;
+      const xs=[], ys=[];
+      for(let i=0;i<=steps;i++){
+        const val = xMin + (i*(xMax-xMin)/steps);
+        xs.push(val);
+        const pCopy = JSON.parse(JSON.stringify(params));
+        pCopy[xKey] = val;
+        if(yMetric==='n'){
+          const n = computeN_for_params(key, pCopy);
+          ys.push(isFinite(n)? n : NaN);
+        }else{
+          const fixedN = parseFloat(fixedNInput.value);
+          const pow = computePower_for_params(key, pCopy, fixedN);
+          ys.push(isFinite(pow)? pow : NaN);
+        }
+      }
+
+      const data = {
+        datasets: [{
+          label: yMetric==='n' ? 'Required N per group' : 'Achieved power',
+          data: xs.map((v, idx)=>({ x: v, y: ys[idx] })),
+          tension: 0.25,
+          borderColor: '#006a78',
+          backgroundColor: 'rgba(0,106,120,.08)',
+          pointRadius: 0,
+          borderWidth: 2
+        }]
+      };
+      const options = {
+        responsive: true,
+        scales: {
+          x: {
+            type: 'linear',
+            min: xMin,
+            max: xMax,
+            title: {
+              display:true,
+              text: inputsDiv.querySelector(`span[data-info="${xKey}"]`)?.parentElement.textContent.trim() || xKey
+            },
+            ticks: {
+              maxTicksLimit: 10,
+              callback: (value)=> Number(value).toPrecision(3)
+            }
+          },
+          y: { title: { display:true, text: yMetric==='n' ? 'Participants per group' : 'Power' },
+               suggestedMin: yMetric==='n'? 0 : 0, suggestedMax: yMetric==='n'? undefined : 1 }
+        },
+        plugins:{
+          legend:{ display:false },
+          tooltip:{
+            callbacks:{
+              label: (ctx)=> (yMetric==='n' ? `N ≈ ${Math.round(ctx.parsed.y)}` : `Power ≈ ${(ctx.parsed.y*100).toFixed(1)}%`)
+            }
+          }
+        }
+      };
+
+      if(chart){ chart.destroy(); }
+      chart = new Chart(ctx, { type:'line', data, options });
+    }
+
+    // Initialize
+    updateUI();
+    window.addEventListener('load', ()=>{
+      if(window.MathJax?.typesetPromise){
+        MathJax.typesetPromise([formulaBox]);
+      }
+    });
+  </script>
+</body>
+</html>
